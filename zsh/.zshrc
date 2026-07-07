@@ -223,3 +223,43 @@ fi
 
 
 [[ "$TERM_PROGRAM" == "kiro" ]] && . "$(kiro --locate-shell-integration-path zsh)"
+
+# opencode
+export PATH=/home/circles/.opencode/bin:$PATH
+
+fd() {
+  local include_all="${1:-false}"
+
+  if [[ "$1" == "true" || "$1" == "false" ]]; then
+    shift
+  fi
+
+  if [[ "$include_all" == "true" ]]; then
+    {
+      git diff "$@" --name-only
+      git diff "$@" --cached --name-only
+      git ls-files --others --exclude-standard
+    } | sort -u |
+      fzf -m --ansi \
+        --keep-right \
+        --preview '
+          bash -c '"'"'
+            file="$1"
+
+            if git ls-files --others --exclude-standard -- "$file" | grep -qxF "$file"; then
+              git diff --no-index --color=always -- /dev/null "$file"
+            else
+              git diff --color=always -- "$file"
+              git diff --cached --color=always -- "$file"
+            fi
+          '"'"' bash {}
+        ' \
+        --preview-window='right,70%,border-left'
+  else
+    git diff "$@" --name-only |
+      fzf -m --ansi \
+        --keep-right \
+        --preview 'git diff --color=always -- {}' \
+        --preview-window='right,70%,border-left'
+  fi
+}
