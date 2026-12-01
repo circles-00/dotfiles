@@ -243,6 +243,13 @@ fd() {
         mode="$1"
         shift
         ;;
+      true)
+        mode=all
+        shift
+        ;;
+      false)
+        shift
+        ;;
     esac
   fi
 
@@ -251,8 +258,7 @@ fd() {
       git diff "$@" --name-only
       git diff "$@" --cached --name-only
       git ls-files --others --exclude-standard
-    } |
-      # sort -u |
+    } | sort -u |
       fzf -m --ansi \
         --no-mouse \
         --keep-right \

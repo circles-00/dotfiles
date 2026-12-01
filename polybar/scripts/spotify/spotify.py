@@ -100,20 +100,23 @@ def previous_track():
     )
 
 def get_play_pause_icon():
-    """Get play/pause icon based on current state"""
-    token = get_access_token()
-    headers = {"Authorization": f"Bearer {token}"}
+    try:
+        """Get play/pause icon based on current state"""
+        token = get_access_token()
+        headers = {"Authorization": f"Bearer {token}"}
 
-    response = requests.get(
-        "https://api.spotify.com/v1/me/player/currently-playing",
-        headers=headers
-    )
+        response = requests.get(
+            "https://api.spotify.com/v1/me/player/currently-playing",
+            headers=headers
+        )
 
-    is_playing = response.json().get("is_playing", False)
+        is_playing = response.json().get("is_playing", False)
 
-    if is_playing:
-        return "󰏤 "  # pause icon
-    else:
+        if is_playing:
+            return "󰏤 "  # pause icon
+
+        return "󰐊 "  # play icon
+    except Exception as e:
         return "󰐊 "  # play icon
 
 def noop():
