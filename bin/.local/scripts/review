@@ -1,0 +1,205 @@
+#!/usr/bin/env zsh
+# review: open changed files in a Neovim quickfix list.
+#   review                 uncommitted changes (staged + unstaged + untracked)
+#   review staged|s        staged changes only
+#   review unstaged|u      unstaged + untracked changes
+#   review <rev>           files changed by one commit    (HEAD, HEAD~1, a1b2c3d)
+#   review -N              files changed by the last N commits
+#   review <a>..<b>        files changed between two revs (also <a>...<b>, or: review <a> <b>)
+#   review since <rev>     everything changed since <rev>, including uncommitted work
+#
+# Test files are skipped unless -t/--tests is given (anywhere in the arguments).
+
+main() {
+  emulate -L zsh
+
+  local usage='Usage: review [-t|--tests] [all|staged|unstaged] | <rev> | -N | <a>..<b> | <a> <b> | since <rev>'
+  local root target label raw entry st file tmp x y base a b
+  local -a pairs out args
+  local -i deleted=0 tests=0 with_tests=0
+
+  # Test file patterns (matched against the repo-relative path).
+  local test_pattern='(*test.ts|*fixture.ts|*requests.ts|*.test.*|*.spec.*|*_test.*|*_spec.*|(|*/)test_*.py|(|*/)(__tests__|__mocks__|tests|test|e2e)/*|*.snap)'
+
+  for x in "$@"; do
+    case $x in
+      -t|--tests) with_tests=1 ;;
+      *) args+=("$x") ;;
+    esac
+  done
+  set -- "${args[@]}"
+  target=${1:-all}
+
+  rev_ok() {
+    git rev-parse --verify --quiet "$1^{commit}" >/dev/null ||
+      { print -u2 -- "review: unknown revision '$1'"; return 1 }
+  }
+
+  if [[ $target == (-h|--help|help) ]]; then
+    print -- $usage
+    return 0
+  fi
+
+  if ! root=$(git rev-parse --show-toplevel 2>/dev/null); then
+    print -u2 -- "review: not inside a Git repository"
+    return 1
+  fi
+  cd -- "$root" || return 1
+
+  # Every branch fills $pairs with alternating (status, path) entries.
+  case $target in
+    all|a|staged|s|cached|unstaged|u)
+      (( $# <= 1 )) || { print -u2 -- $usage; return 1 }
+      raw=$(git -c status.renames=false status --porcelain=v1 -z --untracked-files=all) || return 1
+      for entry in "${(@0)raw}"; do
+        [[ -n $entry ]] || continue
+        x=${entry[1]} y=${entry[2]}
+        case $target in
+          a|all)
+            st=$x; [[ $st == ' ' ]] && st=$y ;;
+          s|staged|cached)
+            [[ $x == [' ?'] ]] && continue
+            st=$x ;;
+          u|unstaged)
+            [[ $y == ' ' ]] && continue
+            st=$y ;;
+        esac
+        pairs+=("$st" "${entry[4,-1]}")
+      done
+      case $target in
+        a|all) label='uncommitted'; base=HEAD ;;
+        s|staged|cached) label='staged'; base=HEAD ;;
+        *) label='unstaged' ;;  # gitsigns' default base (the index) is already right
+      esac
+      ;;
+
+    since)
+      (( $# == 2 )) || { print -u2 -- "Usage: review since <rev>"; return 1 }
+      rev_ok "$2" || return 1
+      raw=$(git diff --no-renames --name-status -z "$2") || return 1
+      pairs=(${(0)raw})
+      raw=$(git ls-files -z --others --exclude-standard) || return 1
+      for file in "${(@0)raw}"; do
+        [[ -n $file ]] && pairs+=('?' "$file")
+      done
+      label="since $2"
+      base=$2
+      ;;
+
+    -<->)
+      (( $# == 1 )) || { print -u2 -- $usage; return 1 }
+      rev_ok "HEAD~${target#-}" || return 1
+      raw=$(git diff --no-renames --name-status -z "HEAD~${target#-}" HEAD) || return 1
+      pairs=(${(0)raw})
+      label="last ${target#-} commit(s)"
+      base="HEAD~${target#-}"
+      ;;
+
+    *)
+      if (( $# == 2 )); then
+        rev_ok "$1" && rev_ok "$2" || return 1
+        raw=$(git diff --no-renames --name-status -z "$1" "$2") || return 1
+        label="$1 $2"
+        base=$1
+      elif [[ $target == *..* ]]; then
+        raw=$(git diff --no-renames --name-status -z "$target") || return 1
+        label=$target
+        if [[ $target == *...* ]]; then
+          a=${target%%...*} b=${target#*...}
+          base=$(git merge-base "${a:-HEAD}" "${b:-HEAD}")
+        else
+          a=${target%%..*}
+          base=${a:-HEAD}
+        fi
+      elif (( $# == 1 )); then
+        rev_ok "$target" || return 1
+        raw=$(git diff-tree -r -z --root --no-commit-id --no-renames \
+          --name-status -m --first-parent "$target") || return 1
+        label="$(git log -1 --format='%h %s' "$target")"
+        base="$target^"  # parent; a root commit has none, so no base
+      else
+        print -u2 -- $usage
+        return 1
+      fi
+      pairs=(${(0)raw})
+      ;;
+  esac
+
+  # Keep only files that exist on disk: deleted paths would open as empty buffers.
+  for st file in "${pairs[@]}"; do
+    [[ -n $st && -n $file ]] || continue
+    if [[ ! -e $file ]]; then
+      (( deleted++ ))
+    elif (( ! with_tests )) && [[ $file == ${~test_pattern} ]]; then
+      (( tests++ ))
+    else
+      out+=("${st[1]}" "$file")
+    fi
+  done
+
+  (( deleted )) && print -- "review: skipping $deleted deleted file(s)"
+  (( tests )) && print -- "review: skipping $tests test file(s) (use -t to include)"
+  if (( ! ${#out} )); then
+    print -- "review: no files to review ($label)"
+    return 0
+  fi
+
+  # Resolve to a hash so gitsigns can't misread it; drop it if it doesn't exist.
+  [[ -n $base ]] && base=$(git rev-parse --verify --quiet "$base^{commit}")
+
+  tmp=$(mktemp -d) || return 1
+  printf '%s\0' "${out[@]}" > "$tmp/list"
+  cat > "$tmp/review.lua" <<'EOF'
+local f = assert(io.open(vim.env.REVIEW_LIST, "rb"))
+local parts = vim.split(f:read("*a"), "\0", { plain = true })
+f:close()
+
+local items = {}
+for i = 1, #parts - 1, 2 do
+  items[#items + 1] = { filename = parts[i + 1], text = parts[i] }
+end
+
+-- Show "M  path" instead of the default "path|| M".
+function _G.ReviewQfText(info)
+  local list = vim.fn.getqflist({ id = info.id, items = 1 }).items
+  local lines = {}
+  for i = info.start_idx, info.end_idx do
+    local it = list[i]
+    lines[#lines + 1] = it.text .. "  " .. vim.fn.fnamemodify(vim.fn.bufname(it.bufnr), ":.")
+  end
+  return lines
+end
+
+vim.fn.setqflist({}, " ", {
+  title = "review: " .. vim.env.REVIEW_TITLE,
+  items = items,
+  quickfixtextfunc = "v:lua.ReviewQfText",
+})
+-- Colour hunks against the base revision instead of the index, for every buffer.
+local ok, gitsigns = pcall(require, "gitsigns")
+local base = vim.env.REVIEW_BASE
+if ok and base and base ~= "" then
+  gitsigns.change_base(base, true)
+  gitsigns.toggle_linehl(true)
+end
+
+-- Open the first file, then drop the empty startup [No Name] buffer it replaced.
+local startup = vim.api.nvim_get_current_buf()
+vim.cmd("cfirst")
+if startup ~= vim.api.nvim_get_current_buf()
+  and vim.api.nvim_buf_get_name(startup) == ""
+  and not vim.bo[startup].modified then
+  vim.api.nvim_buf_delete(startup, { force = true })
+end
+
+vim.cmd("copen")
+vim.bo.buflisted = false
+EOF
+
+  REVIEW_LIST="$tmp/list" REVIEW_TITLE="$label" REVIEW_BASE="$base" nvim -S "$tmp/review.lua"
+  local rc=$?
+  rm -rf -- "$tmp"
+  return $rc
+}
+
+main "$@"
