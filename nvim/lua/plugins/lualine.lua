@@ -1,10 +1,10 @@
 return {
   'nvim-lualine/lualine.nvim',
   dependencies = { 'nvim-tree/nvim-web-devicons' },
-  config = function ()
+  config = function()
     local lualine = require("lualine")
 
-    local theme = require'lualine.themes.tokyonight'
+    local theme = require 'lualine.themes.tokyonight'
 
     local colors = {
       foreground = "#7dcfff"

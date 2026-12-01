@@ -14,5 +14,6 @@ vim.opt.rtp:prepend(lazypath)
 
 -- Order matters
 require("circles")
-require('lazy').setup('plugins')
-
+require('lazy').setup('plugins', {
+  rocks = { enabled = false },
+})

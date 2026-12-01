@@ -53,6 +53,8 @@ vim.keymap.set({ "n", "v" }, "<leader>P", [["+p]])
 vim.keymap.set({ "n", "v" }, "<leader>d", [["_d]])
 
 -- This is going to get me cancelled
+-- SQL's default completion mappings use Ctrl-C as a prefix.
+vim.g.omni_sql_no_default_maps = true
 vim.keymap.set("i", "<C-c>", "<Esc>")
 
 vim.keymap.set("n", "Q", "<nop>")

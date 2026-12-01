@@ -20,7 +20,7 @@ autocmd('TextYankPost', {
   group = yank_group,
   pattern = '*',
   callback = function()
-    vim.highlight.on_yank({
+    vim.hl.on_yank({
       higroup = 'IncSearch',
       timeout = 40,
     })
@@ -30,7 +30,11 @@ autocmd('TextYankPost', {
 autocmd({ "BufWritePre" }, {
   group = CirclesGroup,
   pattern = "*",
-  command = [[%s/\s\+$//e]],
+  callback = function(args)
+    if vim.bo[args.buf].modifiable then
+      vim.cmd([[%s/\s\+$//e]])
+    end
+  end,
 })
 
 vim.g.netrw_browse_split = 0
@@ -38,4 +42,3 @@ vim.g.netrw_banner = 0
 vim.g.netrw_winsize = 25
 
 -- statusLine.setup()
-

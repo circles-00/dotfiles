@@ -6,7 +6,10 @@ return {
   },
   config = function()
     require("mason").setup()
-    require("mason-lspconfig").setup()
+    require("mason-lspconfig").setup({
+      ensure_installed = { "gopls", "lua_ls", "pyright", "ts_ls" },
+      automatic_enable = false,
+    })
 
     -- Use vim.diagnostic.config for signs (replaces vim.fn.sign_define)
     vim.diagnostic.config({
@@ -25,29 +28,19 @@ return {
 
     local set_default_keymaps = function(bufnr)
       local opts = { buffer = bufnr, silent = true }
-      vim.keymap.set('n', 'K', vim.lsp.buf.hover, opts)
-      vim.keymap.set('n', 'gd', vim.lsp.buf.definition, opts)
-      vim.keymap.set('n', '<leader>vrr', vim.lsp.buf.references, opts)
-      vim.keymap.set('n', 'gD', vim.lsp.buf.declaration, opts)
-      vim.keymap.set('n', 'gi', vim.lsp.buf.implementation, opts)
-      vim.keymap.set('n', 'go', vim.lsp.buf.type_definition, opts)
-      vim.keymap.set('n', 'gs', vim.lsp.buf.signature_help, opts)
-      vim.keymap.set('n', '<F2>', vim.lsp.buf.rename, opts)
-      vim.keymap.set({ 'n', 'x' }, '<F3>', function() vim.lsp.buf.format({ async = true }) end, opts)
-      vim.keymap.set('n', '<F4>', vim.lsp.buf.code_action, opts)
-      vim.keymap.set('n', 'gl', vim.diagnostic.open_float, opts)
-    end
-
-    local lsp_format_on_save = function(bufnr)
-      vim.api.nvim_clear_autocmds({ group = augroup, buffer = bufnr })
-      vim.api.nvim_create_autocmd("BufWritePre", {
-        group = augroup,
-        buffer = bufnr,
-        callback = function()
-          local ok = pcall(vim.cmd, "LspEslintFixAll")
-          if not ok then vim.lsp.buf.format() end
-        end,
-      })
+      vim.keymap.set("n", "K", vim.lsp.buf.hover, opts)
+      vim.keymap.set("n", "gd", vim.lsp.buf.definition, opts)
+      vim.keymap.set("n", "<leader>vrr", vim.lsp.buf.references, opts)
+      vim.keymap.set("n", "gD", vim.lsp.buf.declaration, opts)
+      vim.keymap.set("n", "gi", vim.lsp.buf.implementation, opts)
+      vim.keymap.set("n", "go", vim.lsp.buf.type_definition, opts)
+      vim.keymap.set("n", "gs", vim.lsp.buf.signature_help, opts)
+      vim.keymap.set("n", "<F2>", vim.lsp.buf.rename, opts)
+      vim.keymap.set({ "n", "x" }, "<F3>", function()
+        vim.lsp.buf.format({ async = true })
+      end, opts)
+      vim.keymap.set("n", "<F4>", vim.lsp.buf.code_action, opts)
+      vim.keymap.set("n", "gl", vim.diagnostic.open_float, opts)
     end
 
     local on_attach = function(_, bufnr)
@@ -58,12 +51,17 @@ return {
 
     local servers = {
       ts_ls = {
+        init_options = {
+          tsserver = {
+            useSyntaxServer = "never",
+          },
+        },
         on_attach = function(_, bufnr)
           on_attach(_, bufnr)
-          lsp_format_on_save(bufnr)
+          -- lsp_format_on_save(bufnr)
         end,
       },
-      eslint = {},
+      -- eslint = {},
       gopls = {
         capabilities = capabilities,
         settings = {
@@ -72,7 +70,11 @@ return {
             usePlaceholders = true,
             gofumpt = true,
             staticcheck = true,
-            analyses = { unusedparams = true },
+            analyses = {
+              unusedparams = true,
+              ST1000 = false,
+              ST1003 = false,
+            },
           },
         },
         on_attach = function(_, bufnr)
@@ -101,8 +103,13 @@ return {
         capabilities = capabilities,
         on_attach = on_attach,
         on_init = function(client)
+          if not client.workspace_folders or not client.workspace_folders[1] then
+            return
+          end
           local path = client.workspace_folders[1].name
-          if vim.loop.fs_stat(path .. "/.luarc.json") or vim.loop.fs_stat(path .. "/.luarc.jsonc") then return end
+          if vim.uv.fs_stat(path .. "/.luarc.json") or vim.uv.fs_stat(path .. "/.luarc.jsonc") then
+            return
+          end
           client.config.settings.Lua = vim.tbl_deep_extend("force", client.config.settings.Lua, {
             runtime = { version = "LuaJIT" },
             workspace = { checkThirdParty = false, library = { vim.env.VIMRUNTIME } },

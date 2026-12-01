@@ -5,8 +5,6 @@ return {
 
     lsp_lines.setup()
 
-    lsp_lines.toggle()
-
     vim.keymap.set(
       "",
       "<Leader>e",

@@ -1,5 +1,6 @@
 return {
-    { "lewis6991/gitsigns.nvim",
+  {
+    "lewis6991/gitsigns.nvim",
     config = function()
       local gitsigns = require('gitsigns')
       gitsigns.setup({
@@ -10,11 +11,20 @@ return {
       })
 
       vim.keymap.set('n', "<leader>gp", ":Gitsigns preview_hunk<CR>", {})
+
+      -- Hunk navigation; falls back to Vim's own ]c/[c inside diff mode.
+      vim.keymap.set('n', ']c', function()
+        if vim.wo.diff then return vim.cmd.normal({ ']c', bang = true }) end
+        gitsigns.nav_hunk('next')
+      end, { desc = 'Next hunk' })
+      vim.keymap.set('n', '[c', function()
+        if vim.wo.diff then return vim.cmd.normal({ '[c', bang = true }) end
+        gitsigns.nav_hunk('prev')
+      end, { desc = 'Previous hunk' })
     end
   },
   {
     'akinsho/git-conflict.nvim',
-    version = "*",
     config = true
   },
   {

@@ -2,7 +2,8 @@
 # export PATH=$HOME/bin:/usr/local/bin:$PATH
 
 # Path to your oh-my-zsh installation.
-export ZSH=$HOME/.oh-my-zsh
+ZSH=/usr/share/oh-my-zsh/
+
 
 # Set name of the theme to load --- if set to "random", it will
 # load a random theme each time oh-my-zsh is loaded, in which case,
@@ -99,16 +100,16 @@ source $ZSH/oh-my-zsh.sh
 # Example aliases
 # alias zshconfig="mate ~/.zshrc"
 # alias ohmyzsh="mate ~/.oh-my-zsh"
-alias priv="cd /home/circles/CodingProjects/personal/generate-private-contributions && yarn start ~/CodingProjects/work 2025-01-01 2025-12-31 \"Krezeski\" /home/circles/CodingProjects/personal/private-contributions && cd ../private-contributions && git status && git push"
-#alias vpn="cd /home/circles/CodingProjects/MAK-SYSTEM/vpn && sudo openvpn --config ./client.ovpn --auth-user-pass ./creds.txt"
-#alias vpn2="cd /home/circles/CodingProjects/MAK-SYSTEM/vpn && openvpn3 session-start --config ./ate.ovpn"
+alias priv="cd $HOME/CodingProjects/personal/generate-private-contributions && yarn start ~/CodingProjects/work 2025-01-01 2025-12-31 \"Krezeski\" $HOME/CodingProjects/personal/private-contributions && cd ../private-contributions && git status && git push"
+#alias vpn="cd $HOME/CodingProjects/MAK-SYSTEM/vpn && sudo openvpn --config ./client.ovpn --auth-user-pass ./creds.txt"
+#alias vpn2="cd $HOME/CodingProjects/MAK-SYSTEM/vpn && openvpn3 session-start --config ./ate.ovpn"
 alias vpn="~/.local/scripts/connection.sh"
-alias work="cd /home/circles/CodingProjects/work"
-alias personal="cd /home/circles/CodingProjects/personal"
-alias projects="cd /home/circles/CodingProjects"
-alias utils="nvim /home/circles/CodingProjects/utils.txt"
+alias work="cd $HOME/CodingProjects/work"
+alias personal="cd $HOME/CodingProjects/personal"
+alias projects="cd $HOME/CodingProjects"
+alias utils="nvim $HOME/CodingProjects/utils.txt"
 alias vim="nvim"
-alias mak="cd /home/circles/CodingProjects/MAK-SYSTEM/europa/web"
+alias mak="cd $HOME/CodingProjects/MAK-SYSTEM/europa/web"
 alias g="git"
 
 # AUTOCOMPLETION PLUGIN
@@ -138,7 +139,7 @@ fi
 
 
 # bit https://bit.dev/docs
-# export PATH="$PATH:/home/circles/bin"
+# export PATH="$PATH:$HOME/bin"
 
 export GOPATH="$HOME/go" # set GOPATH (path to where go is installed)
 export PATH=$PATH:$GOPATH/bin # append GOPATH to PATH
@@ -155,14 +156,14 @@ setopt appendhistory
 
 # >>> conda initialize >>>
 # !! Contents within this block are managed by 'conda init' !!
-__conda_setup="$('/home/circles/anaconda3/bin/conda' 'shell.zsh' 'hook' 2> /dev/null)"
+__conda_setup="$('$HOME/anaconda3/bin/conda' 'shell.zsh' 'hook' 2> /dev/null)"
 #if [ $? -eq 0 ]; then
 #    eval "$__conda_setup"
 #else
-#    if [ -f "/home/circles/anaconda3/etc/profile.d/conda.sh" ]; then
-#        . "/home/circles/anaconda3/etc/profile.d/conda.sh"
+#    if [ -f "$HOME/anaconda3/etc/profile.d/conda.sh" ]; then
+#        . "$HOME/anaconda3/etc/profile.d/conda.sh"
 #    else
-#        export PATH="/home/circles/anaconda3/bin:$PATH"
+#        export PATH="$HOME/anaconda3/bin:$PATH"
 #    fi
 #fi
 #unset __conda_setup
@@ -223,3 +224,110 @@ fi
 
 
 [[ "$TERM_PROGRAM" == "kiro" ]] && . "$(kiro --locate-shell-integration-path zsh)"
+
+# opencode
+export PATH=$HOME/.opencode/bin:$PATH
+
+
+# Added by Antigravity CLI installer
+export PATH="/home/darknet/.local/bin:$PATH"
+
+export PATH="/home/darknet/.bun/bin:$PATH"
+
+fd() {
+  local mode="${1:-unstaged}"
+
+  if (( $# > 0 )); then
+    case "$1" in
+      all|staged|unstaged)
+        mode="$1"
+        shift
+        ;;
+    esac
+  fi
+
+  if [[ "$mode" == "all" ]]; then
+    {
+      git diff "$@" --name-only
+      git diff "$@" --cached --name-only
+      git ls-files --others --exclude-standard
+    } |
+      # sort -u |
+      fzf -m --ansi \
+        --no-mouse \
+        --keep-right \
+        --preview '
+          bash -c '"'"'
+            file="$1"
+
+            if git ls-files --others --exclude-standard -- "$file" |
+              grep -qxF "$file"
+            then
+              git diff \
+                --no-index \
+                --color=always \
+                -- /dev/null "$file"
+            else
+              git diff \
+                --color=always \
+                -- "$file"
+
+              git diff \
+                --cached \
+                --color=always \
+                -- "$file"
+            fi
+          '"'"' bash {}
+        ' \
+        --preview-window='right,70%,border-left'
+
+  elif [[ "$mode" == "staged" ]]; then
+    git diff "$@" --cached --name-only |
+      fzf -m --ansi \
+        --no-mouse \
+        --keep-right \
+        --preview 'git diff --cached --color=always -- {}' \
+        --preview-window='right,70%,border-left'
+
+  else
+    {
+      git diff "$@" --name-only
+      git ls-files --others --exclude-standard
+    } |
+      # sort -u |
+      fzf -m --ansi \
+        --no-mouse \
+        --keep-right \
+        --preview '
+          bash -c '"'"'
+            file="$1"
+
+            if git ls-files --others --exclude-standard -- "$file" |
+              grep -qxF "$file"
+            then
+              git diff \
+                --no-index \
+                --color=always \
+                -- /dev/null "$file"
+            else
+              git diff \
+                --color=always \
+                -- "$file"
+            fi
+          '"'"' bash {}
+        ' \
+        --preview-window='right,70%,border-left'
+  fi
+}
+
+# >>> grok installer >>>
+export PATH="$HOME/.grok/bin:$PATH"
+fpath=(~/.grok/completions/zsh $fpath)
+autoload -Uz compinit && compinit -C
+# <<< grok installer <<<
+#
+
+export PYENV_ROOT="$HOME/.pyenv"
+[[ -d $PYENV_ROOT/bin ]] && export PATH="$PYENV_ROOT/bin:$PATH"
+eval "$(pyenv init - bash)"
+export ANTHROPIC_CLI_VERSION=2.1.281

@@ -1,5 +1,6 @@
 return {
   'tzachar/local-highlight.nvim',
+  enabled = false,
   dependencies = {
     'folke/snacks.nvim',
   },
